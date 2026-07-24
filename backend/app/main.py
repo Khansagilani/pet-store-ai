@@ -1,15 +1,26 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import initialize_database
+from app.routes.chat import router as chat_router
+from app.routes.dashboard import router as dashboard_router
 from app.routes.upload import router as upload_router
+from app.services.seed import seed_pets
+
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     initialize_database()
+    try:
+        seed_pets()
+    except Exception:
+        # The API remains available while external knowledge services are unconfigured or unavailable.
+        logger.warning("Pet seed data could not be loaded; chat may be temporarily unavailable.", exc_info=True)
     yield
 
 
@@ -22,6 +33,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(upload_router)
+app.include_router(chat_router)
+app.include_router(dashboard_router)
 
 
 @app.get("/health")

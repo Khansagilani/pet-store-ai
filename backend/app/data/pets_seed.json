@@ -1,0 +1,9 @@
+[
+  {"animal": "dog", "title": "Dog daily care", "content": "Dogs need fresh water, complete age-appropriate food, daily exercise, and regular veterinary care. Sudden appetite, energy, breathing, or behavior changes should be discussed with a veterinarian."},
+  {"animal": "cat", "title": "Cat litter and enrichment", "content": "Cats need clean litter boxes, fresh water, complete cat food, scratching surfaces, and daily play. A sudden change in litter-box habits, appetite, or activity warrants veterinary advice."},
+  {"animal": "rabbit", "title": "Rabbit diet", "content": "Rabbits should have unlimited grass hay, fresh water, leafy greens introduced gradually, and a measured amount of rabbit pellets. A rabbit that stops eating is urgent and needs veterinary attention."},
+  {"animal": "guinea_pig", "title": "Guinea pig nutrition", "content": "Guinea pigs need unlimited grass hay, fresh water, guinea-pig pellets, and vitamin-C-rich vegetables such as bell pepper. They cannot make their own vitamin C, so diet matters."},
+  {"animal": "hamster", "title": "Hamster habitat", "content": "Hamsters need a secure, well-ventilated enclosure with deep bedding for burrowing, a solid exercise wheel, fresh water, and a species-appropriate diet. Avoid disturbing a sleeping hamster."},
+  {"animal": "parrot", "title": "Parrot wellbeing", "content": "Parrots need a varied species-appropriate diet, clean water, social interaction, safe enrichment, and regular avian veterinary care. Avoid smoke, nonstick-pan fumes, and toxic foods such as avocado."},
+  {"animal": "fish", "title": "Freshwater fish tank care", "content": "Freshwater fish need a cycled aquarium, stable temperature, filtration, dechlorinated water, and regular water testing. Add fish gradually and avoid overfeeding."}
+]

@@ -1,45 +1,9 @@
-:root {
-  color: #102d29;
-  background: #f7f3e9;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-}
-
-* { box-sizing: border-box; }
-
-body { margin: 0; min-width: 320px; }
-
-.page-shell {
-  width: min(960px, calc(100% - 40px));
-  margin: 0 auto;
-  padding: 72px 0;
-  display: grid;
-  grid-template-columns: 1.1fr .9fr;
-  gap: 48px;
-  align-items: center;
-  min-height: 100vh;
-}
-
-.eyebrow { color: #a64d27; font-size: .75rem; font-weight: 800; letter-spacing: .12em; }
-h1 { font-family: Georgia, serif; font-size: clamp(2.5rem, 7vw, 4.5rem); line-height: 1; margin: 12px 0 20px; }
-h2 { margin-top: 0; font-size: 1.35rem; }
-.intro { font-size: 1.1rem; line-height: 1.6; max-width: 480px; }
-.connection { margin-top: 28px; font-size: .85rem; color: #56706a; }
-code { background: #e6ece5; padding: 3px 6px; border-radius: 4px; }
-
-.upload-panel { background: #fffefa; border: 1px solid #d9d6ca; padding: 32px; border-radius: 16px; box-shadow: 0 14px 35px #4964591a; }
-.file-field { display: grid; gap: 8px; font-size: .9rem; font-weight: 700; }
-input { width: 100%; border: 1px dashed #69817a; background: #f6faf5; padding: 16px; border-radius: 8px; }
-.selected-file { color: #56706a; font-size: .9rem; overflow-wrap: anywhere; }
-button { width: 100%; background: #174d44; color: #fff; border: 0; border-radius: 8px; padding: 13px; font: inherit; font-weight: 700; cursor: pointer; }
-button:disabled { opacity: .65; cursor: wait; }
-.notice { margin: 20px 0 0; border-radius: 8px; padding: 14px; line-height: 1.45; }
-.error { background: #fff0ed; color: #8c2d18; }
-.success { background: #edf6ed; color: #174d44; }
-dl { margin: 12px 0 0; }
-dl div { display: grid; grid-template-columns: 80px 1fr; gap: 10px; padding: 5px 0; }
-dt { font-weight: 700; }
-dd { margin: 0; overflow-wrap: anywhere; }
-
-@media (max-width: 720px) {
-  .page-shell { grid-template-columns: 1fr; padding: 44px 0; gap: 28px; }
-}
+:root { color: #17322f; background: #f4f7f4; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+* { box-sizing: border-box; } body { margin: 0; } button, input { font: inherit; }
+.dashboard-shell { width: min(1280px, calc(100% - 40px)); margin: 0 auto; padding: 48px 0 72px; }
+.dashboard-header { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; margin-bottom: 32px; }.eyebrow,.section-kicker { color: #b4572d; font-size: .72rem; font-weight: 800; letter-spacing: .12em; margin: 0 0 8px; }.dashboard-header h1 { font: 700 clamp(2rem,5vw,3.7rem)/1 Georgia,serif; margin: 0 0 12px; }.dashboard-header p:not(.eyebrow) { color:#58706a; margin: 0; }.local-badge { background:#e4efeb; border-radius:999px; color:#36564e; font-size:.8rem; padding:10px 14px; white-space:nowrap; } code { font-size:.8rem; }
+.stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px; }.stat-card,.upload-panel,.documents-panel,.chunks-panel { background:#fff; border:1px solid #d8e2dc; border-radius:14px; box-shadow:0 8px 28px #1c4b3c0c; }.stat-card { padding:18px; }.stat-card span,.section-heading>span { color:#6a7f78; font-size:.78rem; font-weight:700; }.stat-card strong { display:block; font-size:1.8rem; margin-top:6px; }.stat-card.danger strong { color:#b6422d; }
+.upload-panel { padding:22px; display:flex; justify-content:space-between; gap:24px; align-items:center; margin-bottom:20px; }.upload-panel h2,.section-heading h2 { margin:0 0 5px; font-size:1.2rem; }.upload-panel p:not(.section-kicker) { color:#647872; font-size:.88rem; margin:0; }.upload-panel form { display:flex; gap:10px; align-items:center; }.upload-panel input { max-width:210px; font-size:.8rem; }.upload-panel button { border:0; border-radius:8px; background:#1d574c; color:#fff; font-weight:750; padding:11px 15px; cursor:pointer; }.upload-panel button:disabled { opacity:.65; cursor:wait; }.notice { border-radius:8px; padding:12px; margin:0 0 20px; }.error { background:#fff0ed; color:#922e1e; }
+.workspace-grid { display:grid; grid-template-columns:.9fr 1.3fr; gap:20px; }.documents-panel,.chunks-panel { padding:22px; min-width:0; }.section-heading { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:16px; }.document-list,.chunk-list { display:grid; gap:10px; max-height:640px; overflow:auto; padding-right:3px; }.document-row { display:grid; grid-template-columns:1fr auto; gap:8px; text-align:left; width:100%; border:1px solid #e3ebe6; background:#fbfdfb; border-radius:10px; padding:13px; cursor:pointer; color:inherit; }.document-row:hover,.document-row.selected { border-color:#619486; background:#f1f8f4; }.document-main { display:grid; gap:4px; }.document-main small,.document-row>small { color:#6d817b; font-size:.75rem; }.status { border-radius:999px; font-size:.68rem; font-weight:800; text-transform:uppercase; height:max-content; padding:4px 7px; background:#edf0ee; color:#65736e; }.status.done,.status.upserted { background:#dff3e8; color:#17633d; }.status.processing,.status.embedded { background:#fff0c9; color:#8b6217; }.status.pending { background:#e4edf8; color:#3e6290; }.status.failed { background:#ffe3df; color:#a6392a; }.progress-track { grid-column:1/-1; height:6px; background:#e5ede8; border-radius:99px; overflow:hidden; }.progress-track span { display:block; height:100%; background:#3f8b75; border-radius:inherit; }.empty-state { color:#71827c; font-size:.9rem; padding:20px 0; text-align:center; }
+.chunk-card { border:1px solid #e0e9e3; border-radius:10px; padding:14px; background:#fcfefc; }.chunk-card>div,.chunk-card footer { display:flex; justify-content:space-between; gap:12px; align-items:center; color:#60746d; font-size:.75rem; }.chunk-card p { font-size:.9rem; line-height:1.5; margin:12px 0; white-space:pre-wrap; }.chunk-card footer { border-top:1px solid #edf1ee; padding-top:10px; }
+@media (max-width:860px) { .stats-grid { grid-template-columns:repeat(2,1fr); }.workspace-grid { grid-template-columns:1fr; }.dashboard-header,.upload-panel { align-items:flex-start; flex-direction:column; }.local-badge { white-space:normal; }.upload-panel form { width:100%; flex-wrap:wrap; }.upload-panel input { max-width:100%; }.upload-panel button { flex:1; } }
