@@ -1,0 +1,45 @@
+:root {
+  color: #102d29;
+  background: #f7f3e9;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; min-width: 320px; }
+
+.page-shell {
+  width: min(960px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 72px 0;
+  display: grid;
+  grid-template-columns: 1.1fr .9fr;
+  gap: 48px;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.eyebrow { color: #a64d27; font-size: .75rem; font-weight: 800; letter-spacing: .12em; }
+h1 { font-family: Georgia, serif; font-size: clamp(2.5rem, 7vw, 4.5rem); line-height: 1; margin: 12px 0 20px; }
+h2 { margin-top: 0; font-size: 1.35rem; }
+.intro { font-size: 1.1rem; line-height: 1.6; max-width: 480px; }
+.connection { margin-top: 28px; font-size: .85rem; color: #56706a; }
+code { background: #e6ece5; padding: 3px 6px; border-radius: 4px; }
+
+.upload-panel { background: #fffefa; border: 1px solid #d9d6ca; padding: 32px; border-radius: 16px; box-shadow: 0 14px 35px #4964591a; }
+.file-field { display: grid; gap: 8px; font-size: .9rem; font-weight: 700; }
+input { width: 100%; border: 1px dashed #69817a; background: #f6faf5; padding: 16px; border-radius: 8px; }
+.selected-file { color: #56706a; font-size: .9rem; overflow-wrap: anywhere; }
+button { width: 100%; background: #174d44; color: #fff; border: 0; border-radius: 8px; padding: 13px; font: inherit; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .65; cursor: wait; }
+.notice { margin: 20px 0 0; border-radius: 8px; padding: 14px; line-height: 1.45; }
+.error { background: #fff0ed; color: #8c2d18; }
+.success { background: #edf6ed; color: #174d44; }
+dl { margin: 12px 0 0; }
+dl div { display: grid; grid-template-columns: 80px 1fr; gap: 10px; padding: 5px 0; }
+dt { font-weight: 700; }
+dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+  .page-shell { grid-template-columns: 1fr; padding: 44px 0; gap: 28px; }
+}
