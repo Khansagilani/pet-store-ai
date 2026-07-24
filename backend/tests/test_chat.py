@@ -14,7 +14,7 @@ class FakeVectorStore:
     def embed(self, text, task_type="RETRIEVAL_DOCUMENT"):
         return [0.1] * 1536
 
-    def query(self, values, top_k):
+    def query(self, values, top_k, metadata_filter=None):
         return self.matches[:top_k]
 
     def answer(self, question, context):

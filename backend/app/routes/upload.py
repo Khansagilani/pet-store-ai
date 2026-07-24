@@ -1,143 +1,91 @@
-"""PDF ingestion endpoint and metadata persistence."""
+"""PDF ingestion with persistent metadata kept in Pinecone."""
 
 from datetime import UTC, datetime
 from io import BytesIO
+from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile, status
 from fastapi.responses import JSONResponse
 from pypdf import PdfReader
 
-from app.database import connection
 from app.services.chunking import CHUNK_OVERLAP, CHUNK_SIZE, STRATEGY, chunk_pages
-from app.services.vector_store import create_vector_store
+from app.services.metadata_store import MetadataStore, chunk_id, create_metadata_store
 
 router = APIRouter(tags=["uploads"])
 
 
-def process_document(document_id: str, filename: str) -> list[dict[str, object]]:
-    """Embed and upsert an already-persisted document, retaining every failure."""
+def process_document(document_id: str, filename: str, chunks: list[dict[str, Any]]) -> list[dict[str, object]]:
+    """Embed chunks and retain every success/failure as Pinecone metadata."""
     failures: list[dict[str, object]] = []
     try:
-        vector_store = create_vector_store()
+        store = create_metadata_store()
     except Exception as error:
-        vector_store = None
-        setup_error = str(error)
-    else:
-        setup_error = ""
+        return [{"chunk_index": index, "detail": str(error)} for index in range(len(chunks))]
 
-    with connection() as db:
-        db.execute("UPDATE documents SET status = 'processing' WHERE id = ?", (document_id,))
-        rows = db.execute(
-            "SELECT id, page_number, chunk_index, char_count, chunk_text FROM chunks WHERE document_id = ? ORDER BY chunk_index",
-            (document_id,),
-        ).fetchall()
-        for row in rows:
-            try:
-                if vector_store is None:
-                    raise RuntimeError(setup_error)
-                vector = vector_store.embed(row["chunk_text"])
-                db.execute("UPDATE chunks SET ingestion_status = 'embedded' WHERE id = ?", (row["id"],))
-                quality_score = min(1.0, row["char_count"] / CHUNK_SIZE)
-                vector_store.upsert(
-                    row["id"],
-                    vector,
-                    {
-                        "document_id": document_id,
-                        "source_file": filename,
-                        "page_number": row["page_number"],
-                        "chunk_index": row["chunk_index"],
-                        "chunk_text": row["chunk_text"],
-                    },
-                )
-                db.execute(
-                    "UPDATE chunks SET ingestion_status = 'upserted', score = ? WHERE id = ?",
-                    (quality_score, row["id"]),
-                )
-            except Exception as error:
-                db.execute("UPDATE chunks SET ingestion_status = 'failed' WHERE id = ?", (row["id"],))
-                failures.append({"chunk_index": row["chunk_index"], "detail": str(error)})
-        db.execute("UPDATE documents SET status = ? WHERE id = ?", ("done" if not failures else "failed", document_id))
+    store.update_document(document_id, {"status": "processing"})
+    for index, chunk in enumerate(chunks):
+        text = str(chunk["chunk_text"])
+        metadata = {
+            "record_type": "chunk", "source_type": "uploaded_pdf", "document_id": document_id,
+            "source_file": filename, "page_number": int(chunk["page_number"]), "chunk_index": index,
+            "char_count": len(text), "chunk_text": text, "created_at": str(chunk["created_at"]),
+        }
+        vector_id = chunk_id(document_id, index)
+        try:
+            vector = store.vector_store.embed(text)
+            store.vector_store.upsert(vector_id, vector, {**metadata, "ingestion_status": "embedded", "score": 0.0})
+            score = min(1.0, len(text) / CHUNK_SIZE)
+            store.vector_store.update_metadata(vector_id, {"ingestion_status": "upserted", "score": score})
+        except Exception as error:
+            store.vector_store.upsert(vector_id, [0.0] * 768, {**metadata, "ingestion_status": "failed", "score": 0.0, "failure_detail": str(error)})
+            failures.append({"chunk_index": index, "detail": str(error)})
+    store.update_document(document_id, {
+        "status": "done" if not failures else "failed",
+        "upserted_chunk_count": len(chunks) - len(failures),
+        "failed_chunk_count": len(failures),
+    })
     return failures
 
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED, response_model=None)
-async def upload_pdf(
-    background_tasks: BackgroundTasks,
-    file: UploadFile = File(...),
-    asynchronous: bool = False,
-) -> object:
-    """Extract, persist, and optionally process a PDF asynchronously for the dashboard."""
+async def upload_pdf(background_tasks: BackgroundTasks, file: UploadFile = File(...), asynchronous: bool = False) -> object:
+    """Extract a PDF and retain its status/chunk metadata in Pinecone."""
     filename = file.filename or "upload.pdf"
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Only PDF files are accepted.")
-
     contents = await file.read()
     if not contents:
         raise HTTPException(status_code=422, detail="The uploaded PDF is empty.")
-
     try:
         reader = PdfReader(BytesIO(contents))
         if reader.is_encrypted:
             raise ValueError("Encrypted PDFs are not supported.")
-        pages = [(index, page.extract_text() or "") for index, page in enumerate(reader.pages, start=1)]
+        pages = [(number, page.extract_text() or "") for number, page in enumerate(reader.pages, start=1)]
     except Exception as error:
         raise HTTPException(status_code=422, detail="The uploaded file is not a readable PDF.") from error
-
-    chunks = chunk_pages(pages)
-    if not chunks:
+    extracted = chunk_pages(pages)
+    if not extracted:
         raise HTTPException(status_code=422, detail="No extractable text was found in this PDF.")
 
-    document_id = str(uuid4())
-    run_id = str(uuid4())
-    created_at = datetime.now(UTC).isoformat()
+    document_id, run_id, created_at = str(uuid4()), str(uuid4()), datetime.now(UTC).isoformat()
+    chunks = [{**chunk, "created_at": created_at} for chunk in extracted]
+    try:
+        store: MetadataStore = create_metadata_store()
+        store.create_document({
+            "record_type": "document", "document_id": document_id, "source_file": filename,
+            "status": "pending", "page_count": len(pages), "chunk_count": len(chunks),
+            "upserted_chunk_count": 0, "failed_chunk_count": 0, "created_at": created_at,
+            "ingestion_run_id": run_id, "chunking_strategy": STRATEGY,
+        })
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="The knowledge service is temporarily unavailable.") from error
 
-    with connection() as db:
-        db.execute(
-            "INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?)",
-            (document_id, filename, "pending", len(pages), len(chunks), created_at),
-        )
-        db.execute(
-            "INSERT INTO ingestion_runs VALUES (?, ?, ?, ?, ?, ?)",
-            (run_id, document_id, STRATEGY, CHUNK_SIZE, CHUNK_OVERLAP, created_at),
-        )
-        db.executemany(
-            """INSERT INTO chunks
-            (id, document_id, source_file, page_number, chunk_index, char_count,
-             chunk_text, ingestion_status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            [
-                (
-                    str(uuid4()),
-                    document_id,
-                    filename,
-                    int(chunk["page_number"]),
-                    index,
-                    len(str(chunk["chunk_text"])),
-                    str(chunk["chunk_text"]),
-                    "pending",
-                    created_at,
-                )
-                for index, chunk in enumerate(chunks)
-            ],
-        )
-
-    response = {
-        "document_id": document_id,
-        "ingestion_run_id": run_id,
-        "source_file": filename,
-        "page_count": len(pages),
-        "chunk_count": len(chunks),
-        "chunking": {"strategy": STRATEGY, "chunk_size": CHUNK_SIZE, "chunk_overlap": CHUNK_OVERLAP},
-    }
+    response = {"document_id": document_id, "ingestion_run_id": run_id, "source_file": filename,
+                "page_count": len(pages), "chunk_count": len(chunks),
+                "chunking": {"strategy": STRATEGY, "chunk_size": CHUNK_SIZE, "chunk_overlap": CHUNK_OVERLAP}}
     if asynchronous:
-        background_tasks.add_task(process_document, document_id, filename)
+        background_tasks.add_task(process_document, document_id, filename, chunks)
         return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content={**response, "status": "pending"})
-
-    failures = process_document(document_id, filename)
-    return {
-        **response,
-        "upserted_chunk_count": len(chunks) - len(failures),
-        "failed_chunk_count": len(failures),
-        "failures": failures,
-    }
+    failures = process_document(document_id, filename, chunks)
+    return {**response, "upserted_chunk_count": len(chunks) - len(failures), "failed_chunk_count": len(failures), "failures": failures}

@@ -85,7 +85,11 @@ async def chat(request: ChatRequest) -> dict[str, object]:
         vector_store = create_vector_store()
         animal = conversation_animal(request)
         retrieval_query = f"{animal} {request.message}" if animal else request.message
-        matches = vector_store.query(vector_store.embed(retrieval_query, task_type="RETRIEVAL_QUERY"), TOP_K)
+        matches = vector_store.query(
+            vector_store.embed(retrieval_query, task_type="RETRIEVAL_QUERY"),
+            TOP_K,
+            {"record_type": {"$eq": "chunk"}, "ingestion_status": {"$eq": "upserted"}},
+        )
     except Exception as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

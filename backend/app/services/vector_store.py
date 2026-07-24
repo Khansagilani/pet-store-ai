@@ -53,11 +53,35 @@ class VectorStore:
             raise RuntimeError("Gemini returned an embedding with an unexpected dimension.")
         return values
 
-    def upsert(self, vector_id: str, values: list[float], metadata: dict[str, str | int]) -> None:
+    def upsert(self, vector_id: str, values: list[float], metadata: dict[str, Any]) -> None:
         self.index.upsert(vectors=[{"id": vector_id, "values": values, "metadata": metadata}], namespace=self.namespace)
 
-    def query(self, values: list[float], top_k: int) -> list[dict[str, Any]]:
-        response = self.index.query(vector=values, top_k=top_k, include_metadata=True, namespace=self.namespace)
+    def update_metadata(self, vector_id: str, metadata: dict[str, Any]) -> None:
+        self.index.update(id=vector_id, set_metadata=metadata, namespace=self.namespace)
+
+    def list_ids(self, prefix: str) -> list[str]:
+        """Return every vector ID under a small dashboard-oriented prefix."""
+        ids: list[str] = []
+        for page in self.index.list(prefix=prefix, namespace=self.namespace):
+            vectors = page.get("vectors", []) if isinstance(page, dict) else getattr(page, "vectors", [])
+            ids.extend(vector.get("id") if isinstance(vector, dict) else vector.id for vector in vectors)
+        return ids
+
+    def fetch_metadata(self, ids: list[str]) -> dict[str, dict[str, Any]]:
+        records: dict[str, dict[str, Any]] = {}
+        for start in range(0, len(ids), 1_000):
+            response = self.index.fetch(ids=ids[start : start + 1_000], namespace=self.namespace)
+            vectors = response.get("vectors", {}) if isinstance(response, dict) else response.vectors
+            for vector_id, vector in vectors.items():
+                metadata = vector.get("metadata", {}) if isinstance(vector, dict) else vector.metadata
+                records[vector_id] = dict(metadata or {})
+        return records
+
+    def query(self, values: list[float], top_k: int, metadata_filter: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        query_args: dict[str, Any] = {"vector": values, "top_k": top_k, "include_metadata": True, "namespace": self.namespace}
+        if metadata_filter:
+            query_args["filter"] = metadata_filter
+        response = self.index.query(**query_args)
         return list(response.matches)
 
     def answer(self, question: str, context: str) -> str:

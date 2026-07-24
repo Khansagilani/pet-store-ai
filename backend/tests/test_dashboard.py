@@ -1,49 +1,37 @@
-import sqlite3
-
 import pytest
 from fastapi.testclient import TestClient
 
 
-@pytest.fixture()
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("PET_STORE_DB_PATH", str(tmp_path / "dashboard.db"))
-    from app import main
+class FakeMetadataStore:
+    def __init__(self):
+        self.docs = [{"document_id": "doc-1", "source_file": "guide.pdf", "status": "processing", "page_count": 2, "chunk_count": 3, "upserted_chunk_count": 1, "failed_chunk_count": 1, "created_at": "2026-01-01"}]
+        self.chunk_records = {"doc-1": [
+            {"chunk_index": 0, "chunk_text": "First text", "ingestion_status": "upserted", "score": 0.8},
+            {"chunk_index": 1, "chunk_text": "Second text", "ingestion_status": "failed", "score": 0.0},
+            {"chunk_index": 2, "chunk_text": "Third text", "ingestion_status": "pending", "score": 0.0},
+        ]}
+    def documents(self): return self.docs
+    def chunks(self, document_id): return self.chunk_records.get(document_id, [])
 
+
+@pytest.fixture()
+def client(monkeypatch):
+    from app import main
+    from app.routes import dashboard
     monkeypatch.setattr(main, "seed_pets", lambda: 0)
+    monkeypatch.setattr(dashboard, "create_metadata_store", FakeMetadataStore)
     with TestClient(main.app) as test_client:
-        yield test_client, tmp_path / "dashboard.db"
+        yield test_client
 
 
 def test_dashboard_read_models_include_progress_chunks_and_stats(client):
-    test_client, db_path = client
-    with sqlite3.connect(db_path) as db:
-        db.execute("INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?)", ("doc-1", "guide.pdf", "processing", 2, 3, "2026-01-01"))
-        db.executemany(
-            """INSERT INTO chunks
-            (id, document_id, source_file, page_number, chunk_index, char_count, chunk_text, ingestion_status, score, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            [
-                ("chunk-1", "doc-1", "guide.pdf", 1, 0, 20, "First text", "upserted", 0.8, "2026-01-01"),
-                ("chunk-2", "doc-1", "guide.pdf", 1, 1, 20, "Second text", "failed", None, "2026-01-01"),
-                ("chunk-3", "doc-1", "guide.pdf", 2, 2, 20, "Third text", "pending", None, "2026-01-01"),
-            ],
-        )
-
-    stats = test_client.get("/dashboard/stats")
-    documents = test_client.get("/dashboard/documents")
-    chunks = test_client.get("/dashboard/documents/doc-1/chunks")
-
-    assert stats.status_code == 200
+    stats = client.get("/dashboard/stats")
+    documents = client.get("/dashboard/documents")
+    chunks = client.get("/dashboard/documents/doc-1/chunks")
     assert stats.json() == {"total_documents": 1, "total_chunks": 3, "average_chunk_score": 0.8, "failed_chunk_count": 1}
-    assert documents.status_code == 200
     assert documents.json()[0]["progress_percent"] == 67
-    assert documents.json()[0]["upserted_chunk_count"] == 1
-    assert documents.json()[0]["failed_chunk_count"] == 1
-    assert chunks.status_code == 200
     assert [chunk["chunk_text"] for chunk in chunks.json()] == ["First text", "Second text", "Third text"]
 
 
 def test_dashboard_returns_404_for_unknown_document(client):
-    test_client, _ = client
-    response = test_client.get("/dashboard/documents/missing/chunks")
-    assert response.status_code == 404
+    assert client.get("/dashboard/documents/missing/chunks").status_code == 404

@@ -16,10 +16,14 @@ def seed_pets() -> int:
             f"seed:{pet['animal']}",
             vector_store.embed(pet["content"]),
             {
+                "record_type": "chunk",
                 "source_type": "seed",
+                "document_id": f"seed:{pet['animal']}",
                 "animal": pet["animal"],
                 "title": pet["title"],
                 "chunk_text": pet["content"],
+                "ingestion_status": "upserted",
+                "score": 1.0,
             },
         )
     return len(pets)
