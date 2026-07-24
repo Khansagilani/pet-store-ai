@@ -9,6 +9,7 @@ class FakeVectorStore:
         self.matches = matches
         self.answer_calls = 0
         self.records = {}
+        self.last_context = ""
 
     def embed(self, text, task_type="RETRIEVAL_DOCUMENT"):
         return [0.1] * 1536
@@ -18,6 +19,7 @@ class FakeVectorStore:
 
     def answer(self, question, context):
         self.answer_calls += 1
+        self.last_context = context
         return f"Supported answer: {context.splitlines()[0]}"
 
     def upsert(self, vector_id, values, metadata):
@@ -109,6 +111,39 @@ def test_chat_refuses_when_retrieval_has_no_good_match(client, monkeypatch):
     assert response.status_code == 200
     assert response.json() == {"answer": chat.NO_MATCH_ANSWER, "sources": []}
     assert vector_store.answer_calls == 0
+
+
+def test_follow_up_retrieves_only_the_last_mentioned_animal(client, monkeypatch):
+    from app.routes import chat
+
+    turtle_match = SimpleNamespace(
+        id="turtle-chunk",
+        score=0.91,
+        metadata={"source_file": "turtle.pdf", "chunk_text": "Turtles should not be overfed protein."},
+    )
+    hamster_match = SimpleNamespace(
+        id="hamster-chunk",
+        score=0.89,
+        metadata={"source_file": "hamster.pdf", "chunk_text": "Hamsters can gain weight when overfed."},
+    )
+    vector_store = FakeVectorStore([turtle_match, hamster_match])
+    monkeypatch.setattr(chat, "create_vector_store", lambda: vector_store)
+
+    response = client.post(
+        "/chat",
+        json={
+            "message": "What happens if we overfeed them?",
+            "history": [
+                {"role": "user", "text": "What do turtles eat?"},
+                {"role": "assistant", "text": "Turtles may eat feeder fish."},
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    assert [source["source_file"] for source in response.json()["sources"]] == ["turtle.pdf"]
+    assert "Turtles" in vector_store.last_context
+    assert "Hamsters" not in vector_store.last_context
 
 
 def test_chat_reports_unavailable_knowledge_service(client, monkeypatch):

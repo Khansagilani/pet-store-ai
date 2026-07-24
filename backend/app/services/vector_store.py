@@ -68,9 +68,13 @@ class VectorStore:
                     "parts": [
                         {
                             "text": (
-                                "You are a careful pet-care knowledge-base assistant. Answer only from the supplied "
-                                "context. If the context does not support an answer, say you do not have enough "
-                                "information. Do not provide a diagnosis; recommend a veterinarian for concerning symptoms."
+                                "You are a careful pet-care assistant. Answer naturally and directly, using only facts "
+                                "explicitly stated in the retrieved text. Never mention retrieved text, context, sources, "
+                                "PDFs, documents, or a knowledge base unless the user specifically asks about them. Do not "
+                                "add advice, assumptions, explanations, or details that are not explicitly stated. If the "
+                                "retrieved text does not answer the question, say exactly: 'I don't have enough information "
+                                "to answer that.' Do not provide a diagnosis; for concerning symptoms, only recommend a "
+                                "veterinarian when that recommendation is explicitly supported by the retrieved text."
                             )
                         }
                     ]
