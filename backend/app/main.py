@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+import asyncio
 import logging
 import os
 
@@ -15,12 +16,18 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    try:
-        seed_pets()
-    except Exception:
-        # The API remains available while external knowledge services are unconfigured or unavailable.
-        logger.warning("Pet seed data could not be loaded; chat may be temporarily unavailable.", exc_info=True)
+    async def load_seed_data() -> None:
+        try:
+            await asyncio.to_thread(seed_pets)
+        except Exception:
+            # The API remains available while external knowledge services are unconfigured or unavailable.
+            logger.warning("Pet seed data could not be loaded; chat may be temporarily unavailable.", exc_info=True)
+
+    # External embedding calls must never delay the API becoming available.
+    seed_task = asyncio.create_task(load_seed_data())
     yield
+    if not seed_task.done():
+        seed_task.cancel()
 
 
 app = FastAPI(title="Pet Store AI API", version="0.1.0", lifespan=lifespan)

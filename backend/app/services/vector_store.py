@@ -63,6 +63,9 @@ class VectorStore:
         """Return every vector ID under a small dashboard-oriented prefix."""
         ids: list[str] = []
         for page in self.index.list(prefix=prefix, namespace=self.namespace):
+            if isinstance(page, list):
+                ids.extend(str(vector_id) for vector_id in page)
+                continue
             vectors = page.get("vectors", []) if isinstance(page, dict) else getattr(page, "vectors", [])
             ids.extend(vector.get("id") if isinstance(vector, dict) else vector.id for vector in vectors)
         return ids

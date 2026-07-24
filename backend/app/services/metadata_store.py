@@ -31,11 +31,18 @@ class MetadataStore:
 
     def documents(self) -> list[dict[str, Any]]:
         records = self.vector_store.fetch_metadata(self.vector_store.list_ids(REGISTRY_PREFIX))
-        return sorted(records.values(), key=lambda item: str(item.get("created_at", "")), reverse=True)
+        return sorted(
+            [{**metadata, "id": vector_id} for vector_id, metadata in records.items()],
+            key=lambda item: str(item.get("created_at", "")),
+            reverse=True,
+        )
 
     def chunks(self, document_id: str) -> list[dict[str, Any]]:
         records = self.vector_store.fetch_metadata(self.vector_store.list_ids(f"{CHUNK_PREFIX}{document_id}:"))
-        return sorted(records.values(), key=lambda item: int(item.get("chunk_index", 0)))
+        return sorted(
+            [{**metadata, "id": vector_id} for vector_id, metadata in records.items()],
+            key=lambda item: int(item.get("chunk_index", 0)),
+        )
 
 
 def create_metadata_store() -> MetadataStore:

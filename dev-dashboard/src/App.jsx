@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8010'
@@ -11,6 +11,7 @@ function App() {
   const [chunks, setChunks] = useState([])
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
+  const fileInputRef = useRef(null)
 
   async function refreshDashboard() {
     try {
@@ -52,19 +53,23 @@ function App() {
 
   async function uploadPdf(event) {
     event.preventDefault()
-    if (!file) {
+    // Read the DOM input too: this remains reliable if a browser submits before React
+    // has committed the file-change state update.
+    const selectedFile = file || fileInputRef.current?.files?.[0]
+    if (!selectedFile) {
       setError('Choose a PDF file first.')
       return
     }
     setUploading(true)
     setError('')
     const formData = new FormData()
-    formData.append('file', file)
+    formData.append('file', selectedFile)
     try {
       const response = await fetch(`${backendUrl}/upload?asynchronous=true`, { method: 'POST', body: formData })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Upload failed.')
       setFile(null)
+      if (fileInputRef.current) fileInputRef.current.value = ''
       await refreshDashboard()
       const newDocument = { id: data.document_id, source_file: data.source_file }
       setSelectedDocument(newDocument)
@@ -101,7 +106,7 @@ function App() {
           <p>The dashboard polls status every two seconds while chunks are embedded and indexed.</p>
         </div>
         <form onSubmit={uploadPdf}>
-          <input type="file" accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] || null)} />
+          <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" onChange={(event) => setFile(event.currentTarget.files?.[0] || null)} />
           <button type="submit" disabled={uploading}>{uploading ? 'Queueing upload…' : 'Upload and process'}</button>
         </form>
       </section>
