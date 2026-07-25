@@ -11,7 +11,14 @@ router = APIRouter(tags=["chat"])
 # Gemini's unrelated baseline similarity was measured around 0.54; retain only stronger evidence.
 MATCH_THRESHOLD = 0.60
 TOP_K = 4
-NO_MATCH_ANSWER = "I don't have enough information to answer that."
+GREETING_ANSWER = "Hi! How can I help you with your pet today?"
+NO_MATCH_ANSWER = "I don't know about it."
+
+
+def is_greeting(text: str) -> bool:
+    """Recognize standalone greetings without sending them to retrieval."""
+    normalized = " ".join(text.lower().strip().split()).strip("!?.,")
+    return normalized in {"hi", "hello", "hey", "good morning", "good afternoon", "good evening"}
 
 
 class ChatRequest(BaseModel):
@@ -79,8 +86,13 @@ def source_from_match(match: Any) -> dict[str, Any]:
 
 
 @router.post("/chat")
-async def chat(request: ChatRequest) -> dict[str, object]:
+def chat(request: ChatRequest) -> dict[str, object]:
     """Retrieve supporting chunks and answer strictly from that context."""
+    if is_greeting(request.message):
+        prior_greeting = any(message.role == "user" and is_greeting(message.text) for message in request.history)
+        if prior_greeting:
+            return {"answer": "", "sources": []}
+        return {"answer": GREETING_ANSWER, "sources": []}
     try:
         vector_store = create_vector_store()
         animal = conversation_animal(request)

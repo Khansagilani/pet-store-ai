@@ -34,7 +34,7 @@ class VectorStore:
             method="POST",
         )
         try:
-            with urlopen(request, timeout=120) as response:
+            with urlopen(request, timeout=30) as response:
                 return json.loads(response.read().decode("utf-8"))
         except (HTTPError, URLError) as error:
             raise RuntimeError("Gemini is unavailable or its free-tier quota has been reached.") from error
@@ -99,8 +99,8 @@ class VectorStore:
                                 "explicitly stated in the retrieved text. Never mention retrieved text, context, sources, "
                                 "PDFs, documents, or a knowledge base unless the user specifically asks about them. Do not "
                                 "add advice, assumptions, explanations, or details that are not explicitly stated. If the "
-                                "retrieved text does not answer the question, say exactly: 'I don't have enough information "
-                                "to answer that.' Do not provide a diagnosis; for concerning symptoms, only recommend a "
+                                "retrieved text does not answer the question, say exactly: 'I don't know about it.' "
+                                "Do not provide a diagnosis; for concerning symptoms, only recommend a "
                                 "veterinarian when that recommendation is explicitly supported by the retrieved text."
                             )
                         }
