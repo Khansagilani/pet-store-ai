@@ -3,6 +3,15 @@ import './App.css'
 
 const backendUrl = __BACKEND_URL__
 const requestTimeoutMs = 35000
+const supportedPets = [
+  { name: 'Dogs', icon: '🐶', prompt: 'What should I know about dog daily care?' },
+  { name: 'Cats', icon: '🐱', prompt: 'How can I keep my cat healthy and enriched?' },
+  { name: 'Rabbits', icon: '🐰', prompt: 'What should I feed my rabbit?' },
+  { name: 'Guinea pigs', icon: '🐹', prompt: 'What does a guinea pig need in its diet?' },
+  { name: 'Hamsters', icon: '🐹', prompt: 'How do I create a good habitat for my hamster?' },
+  { name: 'Parrots', icon: '🦜', prompt: 'How can I support my parrot’s wellbeing?' },
+  { name: 'Freshwater fish', icon: '🐠', prompt: 'How do I care for a freshwater fish tank?' },
+]
 
 function App() {
   const [messages, setMessages] = useState([])
@@ -49,6 +58,11 @@ function App() {
     }
   }
 
+  function choosePet(prompt) {
+    setDraft(prompt)
+    window.requestAnimationFrame(() => document.getElementById('message')?.focus())
+  }
+
   return (
     <main className="chat-shell">
       <header className="chat-header">
@@ -57,6 +71,18 @@ function App() {
       </header>
 
       <section className="conversation" aria-label="Chat conversation" aria-live="polite">
+        {messages.length === 0 && !sending && <div className="welcome-panel">
+          <div className="welcome-icon" aria-hidden="true">✦</div>
+          <p className="eyebrow">Your pet-care companion</p>
+          <h1>What can we help you care for?</h1>
+          <p className="welcome-copy">Ask us a question about any of these pets. Choose one to get started, or type your own question below.</p>
+          <div className="pet-grid">
+            {supportedPets.map((pet) => <button className="pet-card" type="button" key={pet.name} onClick={() => choosePet(pet.prompt)}>
+              <span className="pet-icon" aria-hidden="true">{pet.icon}</span>
+              <span>{pet.name}</span>
+            </button>)}
+          </div>
+        </div>}
         {messages.map((message, index) => <article className={`message ${message.role} ${message.error ? 'error' : ''}`} key={`${message.role}-${index}`}><p>{message.text}</p></article>)}
         {sending && <article className="message assistant typing" aria-label="Thinking"><span /><span /><span /></article>}
       </section>
